@@ -12,6 +12,23 @@ export type DeepPartial<T> = {
 };
 
 /**
+ * Toggleable consent categories tracked by astro-consent-mode.
+ */
+export type ConsentCategory = 'analytics' | 'marketing';
+
+/**
+ * Payload dispatched with the `acm:consent` window CustomEvent.
+ */
+export interface ConsentEventDetail {
+  /** Copy of currently accepted category names */
+  categories: string[];
+  /** Whether the `analytics` category is currently granted */
+  analytics: boolean;
+  /** Whether the `marketing` category is currently granted */
+  marketing: boolean;
+}
+
+/**
  * Text configuration for the initial consent modal banner.
  */
 export interface ConsentModalTranslation {

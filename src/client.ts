@@ -1,6 +1,9 @@
 import css from 'vanilla-cookieconsent/dist/cookieconsent.css?inline';
 import * as CookieConsent from 'vanilla-cookieconsent';
 import config from 'virtual:astro-consent-mode/config';
+import type { ConsentCategory, ConsentEventDetail } from './types';
+
+export type { ConsentCategory, ConsentEventDetail } from './types';
 
 // Banner styles are injected at runtime, so the project does not need to link any CSS file.
 if (typeof document !== 'undefined' && !document.getElementById('acm-style')) {
@@ -13,9 +16,60 @@ if (typeof document !== 'undefined' && !document.getElementById('acm-style')) {
 declare global {
   interface Window {
     __acm?: {
-      apply: (categories: string[]) => void;
+      categories: string[];
+      hasConsent(category: string): boolean;
+      apply(categories: string[]): void;
     };
   }
+  interface WindowEventMap {
+    'acm:consent': CustomEvent<ConsentEventDetail>;
+  }
+}
+
+const noop = (): void => {};
+
+/**
+ * Returns whether the visitor has currently granted consent for the given category.
+ * Returns `false` on the server or when the head script has not initialized.
+ */
+export function hasConsent(category: ConsentCategory): boolean {
+  if (typeof window === 'undefined' || !window.__acm) {
+    return false;
+  }
+  return window.__acm.hasConsent(category);
+}
+
+/**
+ * Invokes `callback` once when consent for `category` is granted.
+ * If already granted, calls `callback` synchronously and returns a no-op.
+ * Otherwise listens for `acm:consent`, removes the listener when granted, and
+ * calls `callback` once. Returns an idempotent unsubscribe function.
+ */
+export function onConsent(category: ConsentCategory, callback: () => void): () => void {
+  if (typeof window === 'undefined') {
+    return noop;
+  }
+  if (hasConsent(category)) {
+    callback();
+    return noop;
+  }
+
+  let active = true;
+  const unsubscribe = (): void => {
+    if (!active) return;
+    active = false;
+    window.removeEventListener('acm:consent', handler);
+  };
+
+  const handler = (event: CustomEvent<ConsentEventDetail>): void => {
+    if (event.detail?.[category]) {
+      unsubscribe();
+      callback();
+    }
+  };
+
+  window.addEventListener('acm:consent', handler);
+  return unsubscribe;
 }
 
 /**
@@ -64,10 +118,62 @@ if (config.hasMarketing) {
   };
 }
 
+/**
+ * Automatic re-prompt when new consent categories are added to the site config.
+ * We persist the configured category list in cookie `data.acmCategories` (falling back
+ * to `cookie.services` keys for legacy cookies saved before this marker existed).
+ * If a returning visitor has valid consent but a newly configured non-necessary category
+ * was not yet known when they decided, we keep their existing grants active and re-open
+ * the consent modal. The marker is only updated once they answer (including when they
+ * re-confirm the exact same choice and vanilla-cookieconsent skips writing the cookie).
+ * Stored grants apply only to currently configured categories known at the last decision.
+ */
+const CATEGORY_MARKER_KEY = 'acmCategories';
+const configuredCategories = Object.keys(categories);
+const categoryMarker = configuredCategories.join(',');
+
+const knownCategories = (): string[] | null => {
+  const data = CookieConsent.getCookie('data');
+  if (data && typeof data === 'object' && typeof data[CATEGORY_MARKER_KEY] === 'string') {
+    return data[CATEGORY_MARKER_KEY].split(',');
+  }
+  const services = CookieConsent.getCookie('services');
+  if (services && typeof services === 'object' && !Array.isArray(services)) {
+    return Object.keys(services);
+  }
+  return null;
+};
+
+const newCategories = (): string[] => {
+  if (!CookieConsent.validConsent()) return [];
+  const known = knownCategories();
+  if (!known) return [];
+  return configuredCategories.filter((cat) => cat !== 'necessary' && !known.includes(cat));
+};
+
+let reconsentAnswered = false;
+
+const rememberCategories = (): void => {
+  if (!CookieConsent.validConsent()) return;
+  if (!reconsentAnswered && newCategories().length > 0) return;
+  CookieConsent.setCookieData({
+    value: { [CATEGORY_MARKER_KEY]: categoryMarker },
+    mode: 'update',
+  });
+};
+
 const syncConsent = (): void => {
   const preferences = CookieConsent.getUserPreferences();
   const acceptedCategories = preferences.acceptedCategories || [];
-  window.__acm?.apply(acceptedCategories);
+  const pending = reconsentAnswered ? [] : newCategories();
+  window.__acm?.apply(
+    acceptedCategories.filter((c) => configuredCategories.includes(c) && !pending.includes(c)),
+  );
+};
+
+const handleConsent = (): void => {
+  syncConsent();
+  rememberCategories();
 };
 
 if (typeof window !== 'undefined') {
@@ -82,8 +188,32 @@ if (typeof window !== 'undefined') {
       default: config.lang,
       translations: config.translations,
     },
-    onConsent: syncConsent,
-    onChange: syncConsent,
+    onConsent: handleConsent,
+    onChange: () => {
+      // Any change is the visitor's answer, including one made during a re-prompt.
+      reconsentAnswered = true;
+      handleConsent();
+    },
+    onModalHide: ({ modalName }) => {
+      if (
+        modalName === 'consentModal' &&
+        CookieConsent.validConsent() &&
+        newCategories().length > 0
+      ) {
+        reconsentAnswered = true;
+        // The consent modal hides before acceptCategory() runs: wait for it, then cover the case where
+        // the library persisted nothing (same choice as stored) and onChange did not fire.
+        Promise.resolve().then(() => {
+          if (newCategories().length > 0) {
+            handleConsent();
+          }
+        });
+      }
+    },
+  }).then(() => {
+    if (newCategories().length > 0) {
+      CookieConsent.show(true);
+    }
   });
 
   if (config.badge) {
