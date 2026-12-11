@@ -10,6 +10,8 @@ Google Consent Mode v2 for Astro - cookie banner, GTM, GA4, Meta Pixel and Micro
 - **Microsoft Clarity Consent API v2**: Implements `clarity('consentv2', ...)` for proper European Economic Area compliance.
 - **Two Consent Modes**: Choose between `basic` (strict tag blocking until consent) and `advanced` (cookieless pings with default denied).
 - **Synchronous Returning Visitor Handling**: Reads consent synchronously in `<head>` to prevent tagging delays on subsequent page visits.
+- **Consent API and Event**: `onConsent()` and `hasConsent()` helpers plus an `acm:consent` window event, so your own scripts can react to consent.
+- **Automatic Re-prompt on New Categories**: Adding a new tracking category (e.g. `metaPixelId`) shows the banner again to returning visitors, without bumping `revision`.
 - **Auto Cookie Cleanup**: Removes tracking cookies (`_ga`, `_fbp`, `_clck`, etc.) when consent is withdrawn.
 - **Bilingual by Default**: Built-in Polish (`pl`) and English (`en`) translations with deep customization.
 - **Fully Typed**: Includes comprehensive TypeScript definitions and JSDoc documentation.
@@ -96,7 +98,7 @@ export default defineConfig({
 | `banner` | `string` | `'box-left'` | Banner layout preset - see [Banner layouts](#banner-layouts). |
 | `overlay` | `boolean` | `true` for `'modal'`, otherwise `false` | Dim the page and block interaction until the visitor decides. |
 | `gui` | `object` | `{}` | Low-level vanilla-cookieconsent `guiOptions`, merged on top of the `banner` preset. |
-| `revision` | `number` | `0` | Revision counter. Incrementing invalidates stored cookies and re-prompts visitors. |
+| `revision` | `number` | `0` | Revision counter. Incrementing invalidates stored cookies and re-prompts everyone (e.g. after a policy change). Adding a new tracking category re-prompts automatically, see [New tracking categories](#new-tracking-categories). |
 | `urlPassthrough` | `boolean` | `true` | Enables `url_passthrough` in Google tag to retain ad click info across pages without cookies. |
 | `adsDataRedaction` | `boolean` | `true` | Enables `ads_data_redaction` in Google tag when ad consent is denied. |
 | `waitForUpdate` | `number` | `500` | Milliseconds Google tag waits for consent update before firing. |
@@ -111,7 +113,7 @@ export default defineConfig({
 2. **Synchronous Cookie Check**:
    The script checks `document.cookie` for an existing `cc_cookie`. If valid consent is found (matching current `revision`), consent signals are updated immediately and granted tags begin loading without waiting for the client bundle.
 3. **Cookie Banner Evaluation**:
-   If no consent is recorded, the cookie banner displays on the client.
+   If no consent is recorded, or the site has gained a new tracking category since the visitor decided, the cookie banner displays on the client.
 4. **Consent Update & Dynamic Tag Dispatch**:
    When the user grants or revokes consent via `onConsent` or `onChange`, `window.__acm.apply(categories)` updates Google signals, loads allowed scripts idempotently, and updates Meta Pixel and Microsoft Clarity consent states.
 
@@ -123,6 +125,15 @@ export default defineConfig({
 | Google Analytics 4 | Analytics | Blocked | Loaded upon `analytics` consent | Loaded immediately (denied signals) | Signals updated to granted |
 | Meta Pixel | Marketing | Blocked | Loaded upon `marketing` consent | Blocked (always requires marketing consent) | Loaded upon `marketing` consent |
 | Microsoft Clarity | Analytics | Blocked | Loaded upon `analytics` consent | Loaded immediately (`consentv2` denied) | `consentv2` updated to granted |
+
+### New tracking categories
+
+When you add a new tracking category to a site that is already live, returning visitors are asked again, even if `revision` did not change. For example, adding `metaPixelId` to a site that had only `ga4Id` creates the `marketing` category.
+
+- Until the visitor decides, their previous choices stay applied and the new category stays denied.
+- Sites whose set of categories did not change are not re-prompted, and stored consents are not reset.
+- Removing a category does not re-prompt.
+- `revision` remains the manual switch to make everyone decide again, e.g. after a privacy policy change.
 
 ## Opening Preferences
 
@@ -141,6 +152,121 @@ import { showPreferences } from '@krysmalskipl/astro-consent-mode/client';
 
 showPreferences();
 ```
+
+## Consent API
+
+Run your own code only when the visitor has granted a category. The client module is fully typed.
+
+```ts
+import { hasConsent, onConsent } from '@krysmalskipl/astro-consent-mode/client';
+
+hasConsent('marketing'); // boolean, true if marketing consent is currently granted
+
+const unsubscribe = onConsent('analytics', () => {
+  // runs now if analytics is already granted, otherwise once after consent is granted
+});
+unsubscribe(); // optional: cancel a callback that has not run yet
+```
+
+| Export | Description |
+| --- | --- |
+| `hasConsent(category)` | Returns `true` if `'analytics'` or `'marketing'` is currently granted. |
+| `onConsent(category, callback)` | Runs `callback` immediately if consent is already granted, otherwise once after the first consent event that grants it. Returns an unsubscribe function. |
+| `showPreferences()` | Opens the preferences modal. |
+| `ConsentCategory`, `ConsentEventDetail` | Exported types. |
+
+### The `acm:consent` event
+
+After every `window.__acm.apply(categories)` (once the Google, Meta and Clarity loaders have run), a `CustomEvent` named `acm:consent` is dispatched on `window`:
+
+```ts
+detail: { categories: string[]; analytics: boolean; marketing: boolean }
+```
+
+It fires on every consent change and also on page load for returning visitors (consent is restored in `<head>` and synced again by the banner), so it may fire more than once per page. Use `onConsent` for once-only logic.
+
+### Meta Pixel events after consent
+
+`fbq` exists only after `marketing` consent, so declare it as optional and call it with `?.`. This example sends a late e-commerce event on a landing page:
+
+```astro
+<script>
+  import { onConsent } from '@krysmalskipl/astro-consent-mode/client';
+
+  declare global {
+    interface Window {
+      fbq?: (...args: unknown[]) => void;
+    }
+  }
+
+  onConsent('marketing', () => {
+    window.fbq?.('track', 'ViewContent', {
+      content_ids: ['SKU-123'],
+      content_type: 'product',
+      value: 49.0,
+      currency: 'PLN',
+    });
+  });
+</script>
+```
+
+The same pattern works for a `Purchase` on a thank-you page: call `window.fbq?.('track', 'Purchase', { value: 49.0, currency: 'PLN' })` inside `onConsent('marketing', ...)`.
+
+### Inline scripts
+
+Scripts that are not bundled by Astro can use `window.__acm` (`categories: string[]` and `hasConsent(category)`) and the event directly. Check the already-granted case first, then listen for later grants:
+
+```html
+<script is:inline>
+  function track() {
+    window.fbq && window.fbq('track', 'ViewContent', { content_ids: ['SKU-123'], content_type: 'product' });
+  }
+
+  if (window.__acm && window.__acm.hasConsent('marketing')) {
+    track();
+  } else {
+    window.addEventListener('acm:consent', function handler(e) {
+      if (e.detail.marketing) {
+        window.removeEventListener('acm:consent', handler);
+        track();
+      }
+    });
+  }
+</script>
+```
+
+## Meta Pixel
+
+Set `metaPixelId` to enable the Pixel. It belongs to the `marketing` category.
+
+- **Why a fresh visit shows no Pixel**: `fbevents.js` is loaded only after `marketing` consent, in `basic` and `advanced` mode alike. Meta's automatic scanner, the Event Setup Tool and Pixel Helper open the site without consent, so they do not see the Pixel. This is intended.
+- **No `<noscript>` fallback**: the usual `<noscript>` tracking image would send a request to Meta without any consent, which is not allowed under GDPR (RODO). The integration does not render it on purpose.
+
+### Testing
+
+1. Open the site and click accept all (or enable marketing in the preferences).
+2. In Meta Events Manager open Test Events, enter your site URL and open it from there. Accept cookies on that page.
+3. Check that `PageView` and your custom events appear. Meta Pixel Helper also works after you accept.
+4. To test again, delete the `cc_cookie` cookie. The banner returns.
+
+### Content Security Policy
+
+If your site sets a CSP, allow these domains:
+
+| Directive | Domains |
+| --- | --- |
+| `script-src` | `https://connect.facebook.net` |
+| `img-src` | `https://connect.facebook.net`, `https://www.facebook.com` |
+| `connect-src` | `https://connect.facebook.net`, `https://www.facebook.com` |
+
+```text
+Content-Security-Policy:
+  script-src 'self' https://connect.facebook.net;
+  img-src 'self' https://connect.facebook.net https://www.facebook.com;
+  connect-src 'self' https://connect.facebook.net https://www.facebook.com;
+```
+
+The integration also injects an inline script into `<head>` (Consent Mode defaults and tag loaders), so your `script-src` must allow it too, e.g. with a hash or nonce (Astro's CSP support can generate the hash for you). Google tags need their own domains (`https://www.googletagmanager.com` and others) in the same directives.
 
 ## Banner layouts
 

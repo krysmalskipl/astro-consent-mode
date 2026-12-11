@@ -21,6 +21,9 @@ export function buildHeadScript(options: ResolvedConsentOptions): string {
   const hasGoogle = Boolean(gtmId || ga4Id);
   const hasMeta = Boolean(metaPixelId);
   const hasClarity = Boolean(clarityId);
+  const configured = ['necessary'];
+  if (options.hasAnalytics) configured.push('analytics');
+  if (options.hasMarketing) configured.push('marketing');
 
   // Note: Plain ES5 syntax without external imports for head-inline execution
   return `(function(){
@@ -30,6 +33,7 @@ var ga4Id=${JSON.stringify(ga4Id)};
 var metaPixelId=${JSON.stringify(metaPixelId)};
 var clarityId=${JSON.stringify(clarityId)};
 var rev=${revision};
+var cfgCats=${JSON.stringify(configured)};
 var gLoaded=false;
 var metaLoaded=false;
 var clLoaded=false;
@@ -94,9 +98,19 @@ ${urlPassthrough ? `window.gtag('set','url_passthrough',true);` : ''}`
     : ''
 }
 
+function emit(name,detail){
+  var ev;
+  try{ev=new CustomEvent(name,{detail:detail});}
+  catch(e){ev=document.createEvent('CustomEvent');ev.initCustomEvent(name,false,false,detail);}
+  window.dispatchEvent(ev);
+}
+
 window.__acm={
+  categories:[],
+  hasConsent:function(cat){return window.__acm.categories.indexOf(cat)!==-1;},
   apply:function(cats){
     cats=cats||[];
+    window.__acm.categories=cats.slice();
     var an=cats.indexOf('analytics')!==-1;
     var mk=cats.indexOf('marketing')!==-1;
 
@@ -145,6 +159,8 @@ window.__acm={
     }`
         : ''
     }
+
+    emit('acm:consent',{categories:cats.slice(),analytics:an,marketing:mk});
   }
 };
 
@@ -155,7 +171,22 @@ try{
     var parsed=JSON.parse(decodeURIComponent(m[1]));
     var sRev=typeof parsed.revision==='number'?parsed.revision:0;
     if(sRev===rev&&Array.isArray(parsed.categories)){
-      savedCats=parsed.categories;
+      var known=null;
+      if(parsed.data&&typeof parsed.data.acmCategories==='string'){
+        known=parsed.data.acmCategories.split(',');
+      }else if(Object.prototype.toString.call(parsed.services)==='[object Object]'){
+        known=[];
+        for(var key in parsed.services){
+          if(Object.prototype.hasOwnProperty.call(parsed.services,key))known.push(key);
+        }
+      }
+      savedCats=[];
+      for(var i=0;i<parsed.categories.length;i++){
+        var cat=parsed.categories[i];
+        if(cfgCats.indexOf(cat)!==-1&&(known===null||known.indexOf(cat)!==-1)){
+          savedCats.push(cat);
+        }
+      }
     }
   }
 }catch(e){}
