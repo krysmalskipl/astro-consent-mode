@@ -2,6 +2,21 @@
 
 All notable changes to this project will be documented in this file.
 
+## 0.2.0 - 2026-12-11
+
+### Added
+
+- `hasConsent()` and `onConsent()` exports in `@krysmalskipl/astro-consent-mode/client` for running code (e.g. Meta Pixel `ViewContent` / `Purchase`) only after consent; `onConsent` fires immediately when consent already exists, otherwise once after it is granted, and returns an unsubscribe function.
+- `acm:consent` CustomEvent dispatched on `window` after every consent apply, with `{ categories, analytics, marketing }` in `detail`.
+- `window.__acm.categories` and `window.__acm.hasConsent()` for inline scripts.
+- TypeScript declarations for the `./client` export (`dist/client.d.ts`).
+- README sections on the consent API, Meta Pixel testing, the intentional lack of `<noscript>` and required CSP domains.
+
+### Changed
+
+- Returning visitors are asked again when a new consent category is configured (e.g. adding `metaPixelId` to a site that had only `ga4Id`), without bumping `revision`. Previous choices stay applied until they decide; sites whose categories did not change are not re-prompted.
+- Stored consent is restored only for categories that are currently configured and were known when the visitor decided.
+
 ## 0.1.2 - 2026-10-12
 
 ### Added
