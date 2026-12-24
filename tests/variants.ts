@@ -25,6 +25,18 @@ export type VariantName =
   | 'client-router'
   | 'public-css'
   | 'badge-text'
-  | 'badge-emoji';
+  | 'badge-emoji'
+  | 'gtm-analytics-only'
+  | 'gtm-both'
+  | 'auto-detect-doc'
+  | 'hide-from-bots'
+  | 'basic-meta-pl'
+  | 'basic-meta'
+  | 'basic-meta-clarity'
+  | 'basic-meta-clarity-pl'
+  | 'dev-no-badge'
+  | 'dev-with-badge'
+  | 'basic-ga4-both-cats'
+  | 'auto-detect-browser';
 
 export const VARIANTS = variantsData as Record<VariantName, VariantDefinition>;
