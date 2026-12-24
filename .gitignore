@@ -3,3 +3,6 @@ dist/
 .astro/
 *.log
 .DS_Store
+tests/.tmp/
+test-results/
+playwright-report/

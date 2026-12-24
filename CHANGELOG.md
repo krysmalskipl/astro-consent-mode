@@ -2,6 +2,25 @@
 
 All notable changes to this project will be documented in this file.
 
+## 0.2.1 - 2026-12-24
+
+### Fixed
+
+- Disabled integration (`enabled: false` or no tracking IDs) no longer breaks builds when importing `@krysmalskipl/astro-consent-mode/client`; `hasConsent()` returns `false`, `onConsent()` callbacks do not run, and `showPreferences()` is a no-op.
+- Banner styles now load via a `<link rel="stylesheet">` instead of an inline `<style>` tag, fixing unstyled banners under strict CSP (`style-src 'self'`).
+- Banner, preferences modal, floating badge, and banner stylesheet now survive Astro `<ClientRouter />` client-side navigation.
+- Buttons with `data-cc="show-preferencesModal"` rendered after initial load (such as in `client:only` islands or after navigation) now open preferences via delegated click handling.
+- Floating badge now uses valid `--cc-btn-secondary-color` and `--cc-btn-secondary-border-color` CSS variables and sets `aria-label` only when the label has no letters or digits.
+- Default consent banner description now matches the configured categories (analytics only, marketing only, both, or necessary only) in both Polish and English.
+- Updated Vite `optimizeDeps.include` to `'@krysmalskipl/astro-consent-mode > vanilla-cookieconsent'` to eliminate the pnpm dev dependency resolution warning.
+- Corrected README documentation (built-in `pl`/`en` languages, `npm install` command, `badge` and `badgePosition` options, TCF v2.3 requirement, CSP stylesheet rules, View transitions, and Development commands).
+
+### Changed
+
+- Banner CSS is now emitted as a separate cacheable stylesheet file instead of being inlined into JavaScript.
+- Client JavaScript bundle size reduced roughly in half (from ~61 KB to ~30 KB before gzip).
+- Added end-to-end Playwright test suite and GitHub Actions CI matrix across Astro 5, 6, and 7 with vanilla-cookieconsent 3.1.0 and 3.x.
+
 ## 0.2.0 - 2026-12-11
 
 ### Added
