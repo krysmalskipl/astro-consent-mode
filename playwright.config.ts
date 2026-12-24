@@ -9,8 +9,6 @@ export default defineConfig({
   reporter: [['list'], ['html', { open: 'never' }]],
   globalSetup: './tests/global-setup.ts',
   use: {
-    ...devices['Desktop Chrome'],
-    channel: process.env.CI ? undefined : 'chrome',
     headless: true,
   },
   projects: [
@@ -19,6 +17,20 @@ export default defineConfig({
       use: {
         ...devices['Desktop Chrome'],
         channel: process.env.CI ? undefined : 'chrome',
+        headless: true,
+      },
+    },
+    {
+      name: 'firefox',
+      use: {
+        ...devices['Desktop Firefox'],
+        headless: true,
+      },
+    },
+    {
+      name: 'webkit',
+      use: {
+        ...devices['Desktop Safari'],
         headless: true,
       },
     },

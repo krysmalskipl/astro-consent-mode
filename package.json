@@ -52,8 +52,9 @@
     "dev": "tsup --watch",
     "prepublishOnly": "npm run build",
     "typecheck": "tsc --noEmit",
-    "test": "npm run build && playwright test",
-    "test:e2e": "playwright test"
+    "test": "npm run build && npm run test:e2e",
+    "test:e2e": "playwright test --project=chromium",
+    "test:browsers": "playwright test --project=firefox --project=webkit"
   },
   "peerDependencies": {
     "astro": ">=5.0.0"

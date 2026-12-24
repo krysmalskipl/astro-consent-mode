@@ -129,6 +129,35 @@ export function showPreferences(): void {
   }, noop);
 }
 
+// Google and Meta set tracking cookies on the registrable parent domain (e.g. .example.com),
+// so clearing only the current subdomain host leaves them intact after consent withdrawal.
+const getParentDomains = (hostname: string): string[] => {
+  if (!hostname || hostname.includes(':') || hostname.startsWith('[') || /^\d+(\.\d+)*$/.test(hostname)) {
+    return [];
+  }
+  const labels = hostname.split('.');
+  if (labels.some((label) => !label)) {
+    return [];
+  }
+  const parents: string[] = [];
+  for (let i = 1; i < labels.length - 1; i++) {
+    parents.push(labels.slice(i).join('.'));
+  }
+  return parents;
+};
+
+const withParentDomainCookies = (
+  cookies: CookieConsent.CookieItem[],
+  hostname: string
+): CookieConsent.CookieItem[] => {
+  const parents = getParentDomains(hostname);
+  if (parents.length === 0) return cookies;
+  return cookies.flatMap((entry) => [
+    entry,
+    ...parents.map((domain) => ({ ...entry, domain })),
+  ]);
+};
+
 // Build dynamic categories based on configured services
 const categories: Record<string, CookieConsent.Category> = {
   necessary: {
@@ -225,6 +254,21 @@ const handleConsent = (): void => {
 };
 
 if (config.enabled && typeof window !== 'undefined') {
+  if (!window.__acm) {
+    console.error(
+      '[@krysmalskipl/astro-consent-mode] The head script did not run - consent choices have no effect and tags will not load. Most likely a Content Security Policy blocked it without the script hash; see the README CSP section.'
+    );
+  }
+
+  for (const category of Object.values(categories)) {
+    if (category.autoClear) {
+      category.autoClear.cookies = withParentDomainCookies(
+        category.autoClear.cookies,
+        location.hostname
+      );
+    }
+  }
+
   initPromise = ready
     .then(() =>
       CookieConsent.run({

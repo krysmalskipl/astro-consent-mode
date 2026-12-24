@@ -1,4 +1,4 @@
-import { expect, getAstroVersion, openSite, test } from './helpers';
+import { expect, expectNoBanner, getAstroVersion, openSite, serveOnHost, test } from './helpers';
 
 test.describe('Release 0.2.1 features', () => {
   test('9. [new] disabled integration with client imports: build succeeds, no banner/style/requests/errors', async ({
@@ -288,6 +288,10 @@ test.describe('Release 0.2.1 features', () => {
       await expect(page.locator('#cc-main .pm')).toBeVisible();
       await expect(page.locator('html')).toHaveClass(/show--preferences/);
 
+      // Wait for the first navigation's fallback animation to finish so its cleanup
+      // does not strip data-astro-transition-fallback during the back navigation.
+      await expect(page.locator('html')).not.toHaveAttribute('data-astro-transition-fallback');
+
       await page.evaluate(() => {
         const w = window as unknown as {
           __afterSwapCount: number;
@@ -297,17 +301,12 @@ test.describe('Release 0.2.1 features', () => {
           'astro:before-swap',
           () => {
             const countAtBeforeSwap = w.__afterSwapCount;
-            const onHide = (event: Event): void => {
-              const detail = (event as CustomEvent<{ modalName?: string }>).detail;
-              if (detail?.modalName === 'preferencesModal') {
-                w.__closedInGap = w.__afterSwapCount === countAtBeforeSwap;
-                window.removeEventListener('cc:onModalHide', onHide);
-              }
-            };
-            window.addEventListener('cc:onModalHide', onHide);
             // Close from inside the page: a round trip through Playwright could miss the short gap.
             setTimeout(() => {
+              const inGap = w.__afterSwapCount === countAtBeforeSwap;
               document.querySelector<HTMLElement>('#cc-main .pm__close-btn')?.click();
+              const closedNow = !document.documentElement.classList.contains('show--preferences');
+              w.__closedInGap = inGap && closedNow;
             }, 0);
           },
           { once: true }
@@ -494,6 +493,157 @@ test.describe('Release 0.2.1 features', () => {
         .toEqual({ analytics: true, marketing: true });
     } finally {
       await page.unrouteAll({ behavior: 'ignoreErrors' });
+    }
+  });
+});
+
+test.describe('Release 0.2.2 features', () => {
+  test.describe('17. withdrawal on a subdomain clears parent-domain tracking cookies', () => {
+    for (const host of ['shop.acmtest.test', 'a.b.acmtest.test', 'www.acmtest.test']) {
+      test(`clears tracking cookies on .acmtest.test from ${host}`, async ({
+        context,
+        page,
+        site,
+      }) => {
+        const hostUrl = await serveOnHost(context, site.url, host);
+        await page.goto(hostUrl);
+        await expect(page.locator('#cc-main .cm')).toBeVisible();
+
+        await page.locator('#cc-main .cm [data-role="all"]').click();
+        await expect(page.locator('#cc-main .cm')).toBeHidden();
+        await expect.poll(() => site.getCcCookie()).not.toBeNull();
+
+        const trackingCookies = ['_ga', '_ga_TEST12345', '_fbp', '_gcl_au'];
+        await context.addCookies(
+          [...trackingCookies, 'basket'].map((name) => ({
+            name,
+            value: 'test-value',
+            domain: '.acmtest.test',
+            path: '/',
+          }))
+        );
+
+        const beforeNames = (await context.cookies()).map((c) => c.name);
+        for (const name of [...trackingCookies, 'basket']) {
+          expect(beforeNames).toContain(name);
+        }
+
+        await page.locator('#open-prefs').click();
+        await expect(page.locator('#cc-main .pm')).toBeVisible();
+
+        await Promise.all([
+          page.waitForEvent('load'),
+          page.locator('#cc-main .pm [data-role="necessary"]').click(),
+        ]);
+
+        const afterNames = (await context.cookies()).map((c) => c.name);
+        for (const name of trackingCookies) {
+          expect(afterNames).not.toContain(name);
+        }
+        expect(afterNames).toContain('basket');
+        expect(afterNames).toContain('cc_cookie');
+
+        const categories = await page.evaluate(
+          () => (window as unknown as { __acm?: { categories: string[] } }).__acm?.categories
+        );
+        expect(categories).toEqual(['necessary']);
+      });
+    }
+  });
+
+  test('18. first decision necessary only on shop.acmtest.test clears pre-existing _ga without reload loop', async ({
+    context,
+    page,
+    site,
+  }) => {
+    const hostUrl = await serveOnHost(context, site.url, 'shop.acmtest.test');
+    await context.addCookies([
+      {
+        name: '_ga',
+        value: 'GA1.1.123456.789012',
+        domain: '.acmtest.test',
+        path: '/',
+      },
+    ]);
+
+    await page.goto(hostUrl);
+    await expect(page.locator('#cc-main .cm')).toBeVisible();
+
+    let navigationsAfterClick = 0;
+    const onNav = (frame: unknown): void => {
+      if (frame === page.mainFrame()) {
+        navigationsAfterClick += 1;
+      }
+    };
+    page.on('framenavigated', onNav);
+
+    await page.locator('#cc-main .cm [data-role="necessary"]').click();
+    await expect(page.locator('#cc-main .cm')).toBeHidden();
+    await expect.poll(() => site.getCcCookie()).not.toBeNull();
+
+    await expect
+      .poll(async () => (await context.cookies()).some((c) => c.name === '_ga'))
+      .toBe(false);
+
+    expect(navigationsAfterClick).toBeLessThanOrEqual(1);
+    page.off('framenavigated', onNav);
+
+    await page.reload();
+    await expectNoBanner(page);
+  });
+
+  test('19. head script blocked by CSP logs one console error and leaves window.__acm undefined', async ({
+    context,
+    page,
+    site,
+  }) => {
+    const blockedErrors: string[] = [];
+    page.on('console', (msg) => {
+      if (msg.type() === 'error' && msg.text().includes('[@krysmalskipl/astro-consent-mode]')) {
+        blockedErrors.push(msg.text());
+      }
+    });
+
+    await page.route(`${site.url}/`, async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({
+        response,
+        headers: {
+          ...response.headers(),
+          'content-security-policy': "script-src 'self'; style-src 'self'",
+        },
+      });
+    });
+
+    await page.goto(site.url);
+    await expect(page.locator('#cc-main .cm')).toBeVisible();
+
+    const hasAcmBlocked = await page.evaluate(
+      () => typeof (window as unknown as { __acm?: unknown }).__acm !== 'undefined'
+    );
+    expect(hasAcmBlocked).toBe(false);
+    await expect.poll(() => blockedErrors.length).toBe(1);
+    expect(blockedErrors).toHaveLength(1);
+
+    const normalPage = await context.newPage();
+    try {
+      const normalErrors: string[] = [];
+      normalPage.on('console', (msg) => {
+        if (msg.type() === 'error' && msg.text().includes('[@krysmalskipl/astro-consent-mode]')) {
+          normalErrors.push(msg.text());
+        }
+      });
+
+      await normalPage.goto(site.url);
+      await expect(normalPage.locator('#cc-main .cm')).toBeVisible();
+
+      const hasAcmNormal = await normalPage.evaluate(
+        () => typeof (window as unknown as { __acm?: unknown }).__acm !== 'undefined'
+      );
+      expect(hasAcmNormal).toBe(true);
+      expect(normalErrors).toEqual([]);
+    } finally {
+      await normalPage.close();
     }
   });
 });
