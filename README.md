@@ -12,7 +12,7 @@ Google Consent Mode v2 for Astro - cookie banner, GTM, GA4, Meta Pixel and Micro
 - **Synchronous Returning Visitor Handling**: Reads consent synchronously in `<head>` to prevent tagging delays on subsequent page visits.
 - **Consent API and Event**: `onConsent()` and `hasConsent()` helpers plus an `acm:consent` window event, so your own scripts can react to consent.
 - **Automatic Re-prompt on New Categories**: Adding a new tracking category (e.g. `metaPixelId`) shows the banner again to returning visitors, without bumping `revision`.
-- **Auto Cookie Cleanup**: Removes tracking cookies (`_ga`, `_fbp`, `_clck`, etc.) when consent is withdrawn.
+- **Auto Cookie Cleanup**: Removes tracking cookies (`_ga`, `_fbp`, `_clck`, etc.) on the current host and its parent domains when consent is withdrawn or declined.
 - **Bilingual by Default**: Built-in Polish (`pl`) and English (`en`) translations with deep customization.
 - **Fully Typed**: Includes comprehensive TypeScript definitions and JSDoc documentation.
 
@@ -118,6 +118,8 @@ export default defineConfig({
    If no consent is recorded, or the site has gained a new tracking category since the visitor decided, the cookie banner displays on the client.
 4. **Consent Update & Dynamic Tag Dispatch**:
    When the user grants or revokes consent via `onConsent` or `onChange`, `window.__acm.apply(categories)` updates Google signals, loads allowed scripts idempotently, and updates Meta Pixel and Microsoft Clarity consent states.
+
+Consent is stored per host, so declining on `shop.example.com` also removes `_ga` that the main site set on `.example.com`, even if the visitor accepted there.
 
 ### Service Loading Matrix
 
@@ -260,24 +262,68 @@ Set `metaPixelId` to enable the Pixel. It belongs to the `marketing` category.
 If your site sets a CSP, keep these requirements in mind:
 
 - **Banner stylesheet**: The banner CSS is loaded as a separate stylesheet file from your own build, so `style-src 'self'` is enough (no `'unsafe-inline'` needed). If you serve assets from a CDN via Astro's `build.assetsPrefix`, allow that origin in `style-src` as well.
-- **Inline `<head>` script**: The integration injects an inline script into `<head>` (Consent Mode defaults and tag loaders), so `script-src` must allow it using a hash or nonce (Astro's CSP support can generate the hash for you).
-- **Third-party tag domains**: Allow the domains of whichever services you enable, such as `https://www.googletagmanager.com` (and related Google domains) for Google tags, or the Meta Pixel domains below.
+- **Inline `<head>` script**: The integration injects an inline script into `<head>` (Consent Mode defaults and tag loaders), so `script-src` must allow it using a hash or nonce.
+- **Third-party tag domains**: Allow the domains of whichever services you enable, such as `https://www.googletagmanager.com`, `https://connect.facebook.net`, or `https://*.clarity.ms`. Tags also send data and images, so `connect-src` and `img-src` matter too - see [Domains per service](#domains-per-service) below.
 
-### Meta Pixel CSP domains
+### Astro 6+ (recommended)
 
-| Directive | Domains |
-| --- | --- |
-| `script-src` | `https://connect.facebook.net` |
-| `img-src` | `https://connect.facebook.net`, `https://www.facebook.com` |
-| `connect-src` | `https://connect.facebook.net`, `https://www.facebook.com` |
+Astro's built-in CSP support generates the hash for the inline `<head>` script automatically. Add only the tag origins for the services you use to `scriptDirective.resources` (verified on Astro 7 with the real Google and Meta scripts). Astro sets only `script-src` and `style-src`; if you add `connect-src` or `img-src` in `directives`, use the [Domains per service](#domains-per-service) table below:
+
+```javascript
+export default defineConfig({
+  security: {
+    csp: {
+      scriptDirective: {
+        resources: [
+          "'self'",
+          'https://www.googletagmanager.com',
+          'https://connect.facebook.net',
+          'https://*.clarity.ms',
+        ],
+      },
+    },
+  },
+  integrations: [
+    consent({
+      // your options
+    }),
+  ],
+});
+```
+
+Setting `security: { csp: true }` alone is not enough because it blocks the third-party tag scripts.
+
+### Own header
+
+If you configure your own `Content-Security-Policy` header, include the inline `<head>` script hash (`'sha256-...'`) in `script-src`. This example covers Meta Pixel only; other services need their rows from the [Domains per service](#domains-per-service) table below:
 
 ```text
 Content-Security-Policy:
   style-src 'self';
-  script-src 'self' https://connect.facebook.net;
+  script-src 'self' 'sha256-...' https://connect.facebook.net;
   img-src 'self' https://connect.facebook.net https://www.facebook.com;
   connect-src 'self' https://connect.facebook.net https://www.facebook.com;
 ```
+
+The browser console prints the needed hash in the CSP error; it changes when the integration options or the package version change.
+
+### Missing head script symptom
+
+If the inline `<head>` script is blocked (typically by a CSP missing its hash), the banner still renders, but `[@krysmalskipl/astro-consent-mode]` logs this error in the browser console:
+
+```text
+[@krysmalskipl/astro-consent-mode] The head script did not run - consent choices have no effect and tags will not load. Most likely a Content Security Policy blocked it without the script hash; see the README CSP section.
+```
+
+### Domains per service
+
+| Service | `script-src` | `img-src` | `connect-src` |
+| --- | --- | --- | --- |
+| Google Analytics 4 (no ads features) | `https://www.googletagmanager.com` | `https://www.googletagmanager.com https://*.google-analytics.com` | `https://www.googletagmanager.com https://*.google-analytics.com https://*.google.com` |
+| Meta Pixel | `https://connect.facebook.net` | `https://connect.facebook.net https://www.facebook.com` | `https://connect.facebook.net https://www.facebook.com` |
+| Microsoft Clarity | `https://*.clarity.ms` | `https://*.clarity.ms https://c.bing.com` | `https://*.clarity.ms https://c.bing.com` |
+
+Google Ads, linked ads features and GTM containers need more domains, see [Google's CSP guide](https://developers.google.com/tag-platform/security/guides/csp); Clarity domains follow [Microsoft's Clarity CSP guide](https://learn.microsoft.com/en-us/clarity/setup-and-installation/clarity-csp).
 
 ## View transitions
 
@@ -409,9 +455,10 @@ To verify that Google Consent Mode v2 is functioning correctly:
 ## Development
 
 ```bash
-npm run build      # Build the package with tsup
-npm run typecheck  # Run TypeScript type checking
-npm test           # Build and run the Playwright end-to-end suite
+npm run build          # Build the package with tsup
+npm run typecheck      # Run TypeScript type checking
+npm test               # Build and run the Playwright Chromium suite
+npm run test:browsers  # Run the Playwright suite in Firefox and WebKit (needs `npx playwright install firefox webkit`)
 ```
 
 ## Po polsku

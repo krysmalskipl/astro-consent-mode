@@ -230,6 +230,32 @@ export async function openSite(
   };
 }
 
+export async function serveOnHost(
+  context: BrowserContext,
+  baseUrl: string,
+  host: string
+): Promise<string> {
+  // Later routes take precedence over installExternalBlocker's catch-all route.
+  await context.route(`http://${host}/**`, async (route) => {
+    const incoming = new URL(route.request().url());
+    const target = new URL(`${incoming.pathname}${incoming.search}`, baseUrl);
+    const response = await fetch(target);
+    const body = Buffer.from(await response.arrayBuffer());
+    const headers: Record<string, string> = {};
+    const contentType = response.headers.get('content-type');
+    if (contentType) headers['content-type'] = contentType;
+    const cacheControl = response.headers.get('cache-control');
+    if (cacheControl) headers['cache-control'] = cacheControl;
+    await route.fulfill({
+      status: response.status,
+      headers,
+      body,
+    });
+  });
+
+  return `http://${host}/`;
+}
+
 export async function expectNoBanner(page: Page): Promise<void> {
   await page.locator('#open-prefs').click();
   await expect(page.locator('#cc-main .pm')).toBeVisible();

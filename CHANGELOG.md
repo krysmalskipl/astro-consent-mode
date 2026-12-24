@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## 0.2.2 - 2026-12-24
+
+### Fixed
+
+- Withdrawing or declining consent on a subdomain (such as `shop.example.com`) now also clears tracking cookies set on parent domains (such as `.example.com`).
+- Client initialization now logs a `console.error` diagnostic when the inline `<head>` script did not run (`window.__acm` is missing), instead of letting banner choices fail silently under a strict CSP.
+- Restructured the README Content Security Policy section with an Astro 6+ `security.csp` example, `'sha256-...'` in the custom header example, the missing head script console error symptom, and a per-service domain table.
+
+### Changed
+
+- End-to-end test suite now also runs in Firefox and WebKit in CI.
+
 ## 0.2.1 - 2026-12-24
 
 ### Fixed

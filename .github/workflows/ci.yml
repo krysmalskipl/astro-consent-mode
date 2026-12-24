@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   e2e:
-    name: Astro ${{ matrix.astro }} / cookieconsent ${{ matrix.cookieconsent }}
+    name: Astro ${{ matrix.astro }} / cookieconsent ${{ matrix.cookieconsent }} / ${{ matrix.browser }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -18,12 +18,22 @@ jobs:
         include:
           - astro: '5'
             cookieconsent: '3.1.0'
+            browser: chromium
           - astro: '5'
             cookieconsent: '3'
+            browser: chromium
           - astro: '6'
             cookieconsent: '3'
+            browser: chromium
           - astro: '7'
             cookieconsent: '3'
+            browser: chromium
+          - astro: '7'
+            cookieconsent: '3'
+            browser: firefox
+          - astro: '7'
+            cookieconsent: '3'
+            browser: webkit
 
     steps:
       - uses: actions/checkout@v4
@@ -41,13 +51,13 @@ jobs:
 
       - run: npm run build
 
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
 
-      - run: npm run test:e2e
+      - run: npx playwright test --project=${{ matrix.browser }}
 
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: playwright-report-astro-${{ matrix.astro }}-cc-${{ matrix.cookieconsent }}
+          name: playwright-report-astro-${{ matrix.astro }}-cc-${{ matrix.cookieconsent }}-${{ matrix.browser }}
           path: playwright-report/
           retention-days: 14
