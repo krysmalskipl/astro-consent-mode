@@ -27,7 +27,7 @@ npx astro add @krysmalskipl/astro-consent-mode
 Or install manually via npm:
 
 ```bash
-npm install @krysmalskipl/astro-consent-mode vanilla-cookieconsent
+npm install @krysmalskipl/astro-consent-mode
 ```
 
 Then register the integration in your `astro.config.mjs`:
@@ -97,6 +97,8 @@ export default defineConfig({
 | `texts` | `object` | `undefined` | DeepPartial object overriding default modal translations. |
 | `banner` | `string` | `'box-left'` | Banner layout preset - see [Banner layouts](#banner-layouts). |
 | `overlay` | `boolean` | `true` for `'modal'`, otherwise `false` | Dim the page and block interaction until the visitor decides. |
+| `badge` | `boolean \| string` | `false` | Floating button to reopen cookie preferences (`true` for `'🍪'`, or a custom label) - see [Floating Badge (Cookie Icon)](#floating-badge-cookie-icon). |
+| `badgePosition` | `'bottom-left' \| 'bottom-right' \| 'top-left' \| 'top-right'` | `'bottom-left'` | Position of the floating preferences badge. |
 | `gui` | `object` | `{}` | Low-level vanilla-cookieconsent `guiOptions`, merged on top of the `banner` preset. |
 | `revision` | `number` | `0` | Revision counter. Incrementing invalidates stored cookies and re-prompts everyone (e.g. after a policy change). Adding a new tracking category re-prompts automatically, see [New tracking categories](#new-tracking-categories). |
 | `urlPassthrough` | `boolean` | `true` | Enables `url_passthrough` in Google tag to retain ad click info across pages without cookies. |
@@ -145,6 +147,8 @@ Visitors can reopen the cookie preferences modal anytime by clicking any HTML el
 </button>
 ```
 
+Clicks are delegated on `document`, so buttons rendered later (for example inside `client:only` islands or after client-side navigation) work too.
+
 You can also open it programmatically in your client scripts:
 
 ```javascript
@@ -174,6 +178,8 @@ unsubscribe(); // optional: cancel a callback that has not run yet
 | `onConsent(category, callback)` | Runs `callback` immediately if consent is already granted, otherwise once after the first consent event that grants it. Returns an unsubscribe function. |
 | `showPreferences()` | Opens the preferences modal. |
 | `ConsentCategory`, `ConsentEventDetail` | Exported types. |
+
+When the integration is disabled (`enabled: false` or no tracking IDs are configured), `@krysmalskipl/astro-consent-mode/client` can still be imported safely: `hasConsent()` returns `false`, `onConsent()` callbacks do not run (and return a no-op unsubscribe function), and `showPreferences()` is a no-op.
 
 ### The `acm:consent` event
 
@@ -249,9 +255,15 @@ Set `metaPixelId` to enable the Pixel. It belongs to the `marketing` category.
 3. Check that `PageView` and your custom events appear. Meta Pixel Helper also works after you accept.
 4. To test again, delete the `cc_cookie` cookie. The banner returns.
 
-### Content Security Policy
+## Content Security Policy
 
-If your site sets a CSP, allow these domains:
+If your site sets a CSP, keep these requirements in mind:
+
+- **Banner stylesheet**: The banner CSS is loaded as a separate stylesheet file from your own build, so `style-src 'self'` is enough (no `'unsafe-inline'` needed). If you serve assets from a CDN via Astro's `build.assetsPrefix`, allow that origin in `style-src` as well.
+- **Inline `<head>` script**: The integration injects an inline script into `<head>` (Consent Mode defaults and tag loaders), so `script-src` must allow it using a hash or nonce (Astro's CSP support can generate the hash for you).
+- **Third-party tag domains**: Allow the domains of whichever services you enable, such as `https://www.googletagmanager.com` (and related Google domains) for Google tags, or the Meta Pixel domains below.
+
+### Meta Pixel CSP domains
 
 | Directive | Domains |
 | --- | --- |
@@ -261,12 +273,15 @@ If your site sets a CSP, allow these domains:
 
 ```text
 Content-Security-Policy:
+  style-src 'self';
   script-src 'self' https://connect.facebook.net;
   img-src 'self' https://connect.facebook.net https://www.facebook.com;
   connect-src 'self' https://connect.facebook.net https://www.facebook.com;
 ```
 
-The integration also injects an inline script into `<head>` (Consent Mode defaults and tag loaders), so your `script-src` must allow it too, e.g. with a hash or nonce (Astro's CSP support can generate the hash for you). Google tags need their own domains (`https://www.googletagmanager.com` and others) in the same directives.
+## View transitions
+
+Works with Astro `<ClientRouter />` with no extra setup. The consent banner, preferences modal, floating badge, and banner stylesheet survive client-side navigation, and preference buttons on the new page work automatically.
 
 ## Banner layouts
 
@@ -364,7 +379,7 @@ The banner is styled using vanilla-cookieconsent v3 CSS variables. You can overr
 
 ## Translations
 
-Built-in translations support Polish (`pl`) and English (`en`). You can override specific labels or add additional languages via the `texts` option:
+Built-in languages are Polish (`pl`) and English (`en`), and `lang` accepts only `'pl'` or `'en'`. You can override any label via the `texts` option:
 
 ```javascript
 consent({
@@ -388,8 +403,16 @@ To verify that Google Consent Mode v2 is functioning correctly:
 
 ## Limitations
 
-- **Not a Google-certified CMP**: This integration provides Google Consent Mode v2 for standard tracking setups (GA4, Google Ads, Meta Pixel, Clarity). However, publishers serving ads via Google AdSense, Google Ad Manager, or AdMob in the EEA, UK, or Switzerland must use a Google-certified Consent Management Platform supporting TCF v2.2.
+- **Not a Google-certified CMP**: This integration provides Google Consent Mode v2 for standard tracking setups (GA4, Google Ads, Meta Pixel, Clarity). However, publishers serving ads via Google AdSense, Google Ad Manager, or AdMob in the EEA, UK, or Switzerland must use a Google-certified Consent Management Platform supporting TCF v2.3 (required by Google since the end of February 2026).
 - **Legal Disclaimer**: This software is provided as a technical solution and does not constitute legal advice. Ensure your privacy policy and cookie categories comply with local regulations (such as GDPR and ePrivacy).
+
+## Development
+
+```bash
+npm run build      # Build the package with tsup
+npm run typecheck  # Run TypeScript type checking
+npm test           # Build and run the Playwright end-to-end suite
+```
 
 ## Po polsku
 

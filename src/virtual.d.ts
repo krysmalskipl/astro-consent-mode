@@ -4,7 +4,7 @@ declare module 'virtual:astro-consent-mode/config' {
   export default config;
 }
 
-declare module '*.css?inline' {
-  const css: string;
-  export default css;
+declare module '*.css?url' {
+  const url: string;
+  export default url;
 }

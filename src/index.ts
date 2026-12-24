@@ -209,6 +209,7 @@ export function consent(options: ConsentOptions = {}): AstroIntegration {
   };
 
   const clientConfig: ClientConfig = {
+    enabled: isEnabled,
     hasAnalytics,
     hasMarketing,
     analyticsServices,
@@ -228,6 +229,16 @@ export function consent(options: ConsentOptions = {}): AstroIntegration {
     name: '@krysmalskipl/astro-consent-mode',
     hooks: {
       'astro:config:setup'({ injectScript, updateConfig, logger }) {
+        updateConfig({
+          vite: {
+            plugins: [virtualConfigPlugin(clientConfig)],
+            optimizeDeps: {
+              exclude: ['@krysmalskipl/astro-consent-mode'],
+              include: ['@krysmalskipl/astro-consent-mode > vanilla-cookieconsent'],
+            },
+          },
+        });
+
         if (!isEnabled) {
           logger.info(
             'Astro Consent Mode is disabled (no tracking IDs configured or enabled: false).'
@@ -236,17 +247,6 @@ export function consent(options: ConsentOptions = {}): AstroIntegration {
         }
 
         injectScript('head-inline', buildHeadScript(resolvedOptions));
-
-        updateConfig({
-          vite: {
-            plugins: [virtualConfigPlugin(clientConfig)],
-            optimizeDeps: {
-              exclude: ['@krysmalskipl/astro-consent-mode'],
-              include: ['vanilla-cookieconsent'],
-            },
-          },
-        });
-
         injectScript('page', "import '@krysmalskipl/astro-consent-mode/client';");
       },
     },

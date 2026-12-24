@@ -112,11 +112,33 @@ export function buildDefaultTranslations(params: BuildTranslationsParams): Recor
     });
   }
 
+  let plDescription: string;
+  let enDescription: string;
+
+  if (hasAnalytics && hasMarketing) {
+    plDescription =
+      'Używamy plików cookies, aby analizować ruch i ulepszać stronę. Cookies analityczne i marketingowe włączymy tylko za Twoją zgodą.';
+    enDescription =
+      'We use cookies to analyze traffic and improve the website. Analytics and marketing cookies will only be activated with your consent.';
+  } else if (hasAnalytics) {
+    plDescription =
+      'Używamy plików cookies, aby analizować ruch i ulepszać stronę. Cookies analityczne włączymy tylko za Twoją zgodą.';
+    enDescription =
+      'We use cookies to analyze traffic and improve the website. Analytics cookies will only be activated with your consent.';
+  } else if (hasMarketing) {
+    plDescription =
+      'Używamy plików cookies, aby mierzyć skuteczność reklam i dopasowywać je do Twoich zainteresowań. Cookies marketingowe włączymy tylko za Twoją zgodą.';
+    enDescription =
+      'We use cookies to measure advertising effectiveness and tailor ads to your interests. Marketing cookies will only be activated with your consent.';
+  } else {
+    plDescription = 'Używamy tylko plików cookies niezbędnych do działania strony.';
+    enDescription = 'We only use cookies required for the site to function.';
+  }
+
   const pl: Translation = {
     consentModal: {
       title: 'Szanujemy Twoją prywatność',
-      description:
-        'Używamy plików cookies, aby analizować ruch i ulepszać stronę. Cookies analityczne i marketingowe włączymy tylko za Twoją zgodą.',
+      description: plDescription,
       acceptAllBtn: 'Akceptuję wszystkie',
       acceptNecessaryBtn: 'Tylko niezbędne',
       showPreferencesBtn: 'Ustawienia',
@@ -135,8 +157,7 @@ export function buildDefaultTranslations(params: BuildTranslationsParams): Recor
   const en: Translation = {
     consentModal: {
       title: 'We value your privacy',
-      description:
-        'We use cookies to analyze traffic and improve the website. Analytics and marketing cookies will only be activated with your consent.',
+      description: enDescription,
       acceptAllBtn: 'Accept all',
       acceptNecessaryBtn: 'Necessary only',
       showPreferencesBtn: 'Preferences',

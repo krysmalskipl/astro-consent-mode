@@ -1,0 +1,23 @@
+---
+import { ClientRouter } from 'astro:transitions';
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ClientRouter Page 2</title>
+    <ClientRouter />
+  </head>
+  <body>
+    <main transition:animate="slide">
+      <h1>Page 2</h1>
+      <a href="/">Back to page 1</a>
+    </main>
+    <footer>
+      <button type="button" data-cc="show-preferencesModal">Cookie preferences</button>
+      <a href="/" data-cc="show-preferencesModal">Cookie settings link</a>
+    </footer>
+  </body>
+</html>

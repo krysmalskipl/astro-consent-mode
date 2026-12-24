@@ -278,6 +278,7 @@ export interface ResolvedConsentOptions {
  * Client runtime configuration passed via virtual module.
  */
 export interface ClientConfig {
+  enabled: boolean;
   hasAnalytics: boolean;
   hasMarketing: boolean;
   analyticsServices: string[];

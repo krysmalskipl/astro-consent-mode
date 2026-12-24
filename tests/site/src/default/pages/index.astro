@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Test Site</title>
+  </head>
+  <body>
+    <main>
+      <h1>Test Site</h1>
+      <button type="button" id="open-prefs" data-cc="show-preferencesModal">
+        Cookie preferences
+      </button>
+    </main>
+    <script>
+      import {
+        hasConsent,
+        onConsent,
+        showPreferences,
+      } from '@krysmalskipl/astro-consent-mode/client';
+
+      window.__acmClient = { hasConsent, onConsent, showPreferences };
+      window.__marketingOnConsentCount = 0;
+      onConsent('marketing', () => {
+        window.__marketingOnConsentCount += 1;
+      });
+    </script>
+  </body>
+</html>

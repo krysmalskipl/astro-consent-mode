@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Disabled Integration Test</title>
+  </head>
+  <body>
+    <main>
+      <h1>Disabled Integration</h1>
+      <button type="button" id="open-prefs">Open preferences</button>
+    </main>
+    <script>
+      import {
+        hasConsent,
+        onConsent,
+        showPreferences,
+      } from '@krysmalskipl/astro-consent-mode/client';
+
+      window.__disabledClient = {
+        hasAnalytics: hasConsent('analytics'),
+        onConsentCalled: false,
+      };
+      onConsent('analytics', () => {
+        window.__disabledClient.onConsentCalled = true;
+      });
+      document.getElementById('open-prefs')?.addEventListener('click', () => {
+        showPreferences();
+      });
+    </script>
+  </body>
+</html>

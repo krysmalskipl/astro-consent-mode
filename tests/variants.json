@@ -1,0 +1,106 @@
+{
+  "basic-ga4-meta": {
+    "srcDir": "src/default",
+    "consent": {
+      "mode": "basic",
+      "ga4Id": "G-TEST12345",
+      "metaPixelId": "1234567890",
+      "lang": "en"
+    }
+  },
+  "basic-ga4": {
+    "srcDir": "src/default",
+    "consent": {
+      "mode": "basic",
+      "ga4Id": "G-TEST12345",
+      "lang": "en"
+    }
+  },
+  "advanced-gtm-meta": {
+    "srcDir": "src/default",
+    "consent": {
+      "mode": "advanced",
+      "gtmId": "GTM-TEST123",
+      "metaPixelId": "1234567890",
+      "lang": "en"
+    }
+  },
+  "basic-ga4-meta-rev1": {
+    "srcDir": "src/default",
+    "consent": {
+      "mode": "basic",
+      "ga4Id": "G-TEST12345",
+      "metaPixelId": "1234567890",
+      "revision": 1,
+      "lang": "en"
+    }
+  },
+  "basic-ga4-pl": {
+    "srcDir": "src/default",
+    "consent": {
+      "mode": "basic",
+      "ga4Id": "G-TEST12345",
+      "lang": "pl"
+    }
+  },
+  "basic-ga4-meta-pl": {
+    "srcDir": "src/default",
+    "consent": {
+      "mode": "basic",
+      "ga4Id": "G-TEST12345",
+      "metaPixelId": "1234567890",
+      "lang": "pl"
+    }
+  },
+  "disabled": {
+    "srcDir": "src/disabled",
+    "consent": {}
+  },
+  "csp": {
+    "srcDir": "src/default",
+    "consent": {
+      "mode": "basic",
+      "ga4Id": "G-TEST12345",
+      "metaPixelId": "1234567890",
+      "lang": "en"
+    },
+    "requiresAstro6": true
+  },
+  "client-router": {
+    "srcDir": "src/client-router",
+    "consent": {
+      "mode": "basic",
+      "ga4Id": "G-TEST12345",
+      "metaPixelId": "1234567890",
+      "lang": "en",
+      "badge": true
+    }
+  },
+  "public-css": {
+    "srcDir": "src/public-css",
+    "consent": {
+      "mode": "basic",
+      "ga4Id": "G-TEST12345",
+      "metaPixelId": "1234567890",
+      "lang": "en"
+    }
+  },
+  "badge-text": {
+    "srcDir": "src/badge-style",
+    "consent": {
+      "mode": "basic",
+      "ga4Id": "G-TEST12345",
+      "lang": "en",
+      "badge": "Cookies"
+    }
+  },
+  "badge-emoji": {
+    "srcDir": "src/badge-style",
+    "consent": {
+      "mode": "basic",
+      "ga4Id": "G-TEST12345",
+      "lang": "en",
+      "badge": true
+    }
+  }
+}

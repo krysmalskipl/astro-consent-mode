@@ -19,7 +19,7 @@ export default defineConfig(() => {
         'vanilla-cookieconsent',
         'virtual:astro-consent-mode/config',
         'vanilla-cookieconsent/dist/cookieconsent.css',
-        'vanilla-cookieconsent/dist/cookieconsent.css?inline',
+        'vanilla-cookieconsent/dist/cookieconsent.css?url',
       ],
     },
     {
@@ -35,7 +35,7 @@ export default defineConfig(() => {
         'vanilla-cookieconsent',
         'virtual:astro-consent-mode/config',
         'vanilla-cookieconsent/dist/cookieconsent.css',
-        'vanilla-cookieconsent/dist/cookieconsent.css?inline',
+        'vanilla-cookieconsent/dist/cookieconsent.css?url',
       ],
     },
   ];
