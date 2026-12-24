@@ -20,7 +20,9 @@ if (!variantName || !(variantName in variants)) {
 }
 
 const variant = variants[variantName];
-const runRoot = path.resolve(here, 'runs', variantName);
+const runRoot = process.env.ACM_RUN_DIR
+  ? path.resolve(process.env.ACM_RUN_DIR)
+  : path.resolve(here, 'runs', variantName);
 
 export default defineConfig({
   srcDir: path.resolve(here, variant.srcDir),

@@ -37,6 +37,8 @@ var cfgCats=${JSON.stringify(configured)};
 var gLoaded=false;
 var metaLoaded=false;
 var clLoaded=false;
+var lastSignals=null;
+var lastDataLayer=null;
 
 function getHead(){return document.head||document.getElementsByTagName('head')[0]||document.documentElement;}
 
@@ -108,15 +110,25 @@ function emit(name,detail){
 window.__acm={
   categories:[],
   hasConsent:function(cat){return window.__acm.categories.indexOf(cat)!==-1;},
-  apply:function(cats){
+  apply:function(cats,source){
     cats=cats||[];
-    window.__acm.categories=cats.slice();
-    var an=cats.indexOf('analytics')!==-1;
-    var mk=cats.indexOf('marketing')!==-1;
+    source=source||'sync';
+    var filtered=[];
+    for(var i=0;i<cats.length;i++){
+      if(cfgCats.indexOf(cats[i])!==-1&&filtered.indexOf(cats[i])===-1){
+        filtered.push(cats[i]);
+      }
+    }
+    window.__acm.categories=filtered.slice();
+    var an=filtered.indexOf('analytics')!==-1;
+    var mk=filtered.indexOf('marketing')!==-1;
+    var sigKey=(an?'1':'0')+(mk?'1':'0');
 
     ${
       hasGoogle
-        ? `if(window.gtag){
+        ? `if(window.gtag&&(source==='decision'||sigKey!==lastSignals||window.dataLayer!==lastDataLayer)){
+      lastSignals=sigKey;
+      lastDataLayer=window.dataLayer;
       window.gtag('consent','update',{
         analytics_storage:an?'granted':'denied',
         ad_storage:mk?'granted':'denied',
@@ -125,8 +137,11 @@ window.__acm={
         personalization_storage:mk?'granted':'denied'
       });
     }
-    if(mode==='advanced'||an||mk){
+    if(mode==='advanced'||an||(gtmId&&mk)){
       loadGoogle();
+    }
+    if(gtmId&&source==='decision'){
+      window.dataLayer.push({event:'acm_consent_update',acm_analytics:an,acm_marketing:mk});
     }`
         : ''
     }
@@ -160,7 +175,7 @@ window.__acm={
         : ''
     }
 
-    emit('acm:consent',{categories:cats.slice(),analytics:an,marketing:mk});
+    emit('acm:consent',{categories:filtered.slice(),analytics:an,marketing:mk,source:source});
   }
 };
 
@@ -192,7 +207,7 @@ try{
 }catch(e){}
 
 if(savedCats){
-  window.__acm.apply(savedCats);
+  window.__acm.apply(savedCats,'restore');
 }else if(mode==='advanced'){
   ${hasGoogle ? `loadGoogle();` : ''}
   ${

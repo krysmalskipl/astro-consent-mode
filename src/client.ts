@@ -1,20 +1,33 @@
 import cssUrl from 'vanilla-cookieconsent/dist/cookieconsent.css?url';
 import * as CookieConsent from 'vanilla-cookieconsent';
 import config from 'virtual:astro-consent-mode/config';
-import type { ConsentCategory, ConsentEventDetail } from './types';
+import type {
+  ConsentCategory,
+  ConsentDecisionAction,
+  ConsentDecisionDetail,
+  ConsentEventDetail,
+  ConsentSource,
+} from './types';
 
-export type { ConsentCategory, ConsentEventDetail } from './types';
+export type {
+  ConsentCategory,
+  ConsentDecisionAction,
+  ConsentDecisionDetail,
+  ConsentEventDetail,
+  ConsentSource,
+} from './types';
 
 declare global {
   interface Window {
     __acm?: {
       categories: string[];
       hasConsent(category: string): boolean;
-      apply(categories: string[]): void;
+      apply(categories: string[], source?: ConsentSource): void;
     };
   }
   interface WindowEventMap {
     'acm:consent': CustomEvent<ConsentEventDetail>;
+    'acm:decision': CustomEvent<ConsentDecisionDetail>;
   }
 }
 
@@ -26,6 +39,7 @@ interface AstroBeforeSwapEvent extends Event {
 const noop = (): void => {};
 
 const STYLE_LOAD_TIMEOUT_MS = 3000;
+const DEV_WARNING_DELAY_MS = 3000;
 
 const HTML_CLASSES = [
   'show--consent',
@@ -36,10 +50,57 @@ const HTML_CLASSES = [
 
 let styleLink: HTMLLinkElement | null = null;
 let badgeButton: HTMLButtonElement | null = null;
+let badgeNeedsAriaLabel = false;
 let capturedHtmlClasses: (typeof HTML_CLASSES)[number][] = [];
 let capturedCcMain: HTMLElement | null = null;
 let isReady = false;
 let initPromise: Promise<void> | null = null;
+let currentLang = config.lang;
+
+const availableLanguages = Object.keys(config.translations);
+
+const detectLanguage = (): string => {
+  if (!config.autoDetect) {
+    return config.lang;
+  }
+  const raw = (
+    (config.autoDetect === 'document'
+      ? document.documentElement.lang
+      : navigator.language) || ''
+  ).trim();
+  if (!raw) {
+    return config.lang;
+  }
+
+  const normalized = raw.toLowerCase().replace(/_/g, '-');
+  const exact = availableLanguages.find(
+    (code) => code.toLowerCase().replace(/_/g, '-') === normalized
+  );
+  if (exact) {
+    return exact;
+  }
+
+  const base = normalized.split('-')[0];
+  const baseMatch = availableLanguages.find(
+    (code) => code.toLowerCase().replace(/_/g, '-') === base
+  );
+  if (baseMatch) {
+    return baseMatch;
+  }
+
+  return config.lang;
+};
+
+const getBadgeAriaLabel = (lang: string): string =>
+  config.translations[lang]?.preferencesModal?.title ||
+  config.translations[config.lang]?.preferencesModal?.title ||
+  'Cookie preferences';
+
+const updateBadgeLabel = (lang: string): void => {
+  if (badgeButton && badgeNeedsAriaLabel) {
+    badgeButton.setAttribute('aria-label', getBadgeAriaLabel(lang));
+  }
+};
 
 // Banner styles are linked as a stylesheet file (CSP-compatible) and prepended so site CSS keeps overriding them.
 const ready: Promise<void> =
@@ -113,6 +174,7 @@ export function onConsent(category: ConsentCategory, callback: () => void): () =
 /**
  * Programmatically shows the cookie preferences modal.
  * If called before CookieConsent finishes initializing, waits until run() completes.
+ * No-op when disabled or when the library stopped for a bot (`hideFromBots: true`).
  */
 export function showPreferences(): void {
   if (!config.enabled || typeof window === 'undefined') {
@@ -158,7 +220,7 @@ const withParentDomainCookies = (
   ]);
 };
 
-// Build dynamic categories based on configured services
+// Build dynamic categories based on configured services/categories
 const categories: Record<string, CookieConsent.Category> = {
   necessary: {
     enabled: true,
@@ -229,6 +291,8 @@ const newCategories = (): string[] => {
 };
 
 let reconsentAnswered = false;
+let repromptLastTimestamp: string | null = null;
+let skipNextOnConsent = false;
 
 const rememberCategories = (): void => {
   if (!CookieConsent.validConsent()) return;
@@ -239,18 +303,50 @@ const rememberCategories = (): void => {
   });
 };
 
-const syncConsent = (): void => {
-  const preferences = CookieConsent.getUserPreferences();
-  const acceptedCategories = preferences.acceptedCategories || [];
+const filterAccepted = (rawCategories?: string[]): string[] => {
+  const acceptedCategories =
+    rawCategories ?? CookieConsent.getUserPreferences().acceptedCategories ?? [];
   const pending = reconsentAnswered ? [] : newCategories();
-  window.__acm?.apply(
-    acceptedCategories.filter((c) => configuredCategories.includes(c) && !pending.includes(c)),
+  return acceptedCategories.filter(
+    (c) => configuredCategories.includes(c) && !pending.includes(c)
   );
 };
 
-const handleConsent = (): void => {
-  syncConsent();
-  rememberCategories();
+const syncConsent = (
+  source: ConsentSource = 'sync',
+  rawCategories?: string[]
+): string[] => {
+  const accepted = filterAccepted(rawCategories);
+  window.__acm?.apply(accepted, source);
+  return accepted;
+};
+
+const emitDecision = (
+  action: ConsentDecisionAction,
+  cookie: CookieConsent.CookieValue,
+  acceptedCategories: string[]
+): void => {
+  const accepted = acceptedCategories.slice();
+  const rejected = configuredCategories.filter((c) => !accepted.includes(c));
+  const cookieLang = cookie?.languageCode;
+  const language =
+    action !== 'reconfirm' &&
+    typeof cookieLang === 'string' &&
+    Object.prototype.hasOwnProperty.call(config.textVersions, cookieLang)
+      ? cookieLang
+      : currentLang;
+  const detail: ConsentDecisionDetail = {
+    action,
+    timestamp: new Date().toISOString(),
+    consentId: cookie?.consentId || '',
+    consentTimestamp: cookie?.consentTimestamp || '',
+    revision: typeof cookie?.revision === 'number' ? cookie.revision : config.revision,
+    language,
+    textVersion: config.textVersions[language] || '',
+    acceptedCategories: accepted,
+    rejectedCategories: rejected,
+  };
+  window.dispatchEvent(new CustomEvent<ConsentDecisionDetail>('acm:decision', { detail }));
 };
 
 if (config.enabled && typeof window !== 'undefined') {
@@ -269,24 +365,49 @@ if (config.enabled && typeof window !== 'undefined') {
     }
   }
 
+  currentLang = detectLanguage();
+  let runLang = currentLang;
+
   initPromise = ready
-    .then(() =>
-      CookieConsent.run({
+    .then(() => {
+      currentLang = detectLanguage();
+      runLang = currentLang;
+      updateBadgeLabel(currentLang);
+      return CookieConsent.run({
         revision: config.revision,
         // Resolved at build time from the `banner` preset merged with `gui`.
         guiOptions: config.gui as CookieConsent.GuiOptions,
         disablePageInteraction: config.overlay,
-        hideFromBots: false,
+        hideFromBots: config.hideFromBots,
         categories,
         language: {
-          default: config.lang,
+          default: runLang,
           translations: config.translations,
         },
-        onConsent: handleConsent,
-        onChange: () => {
+        onFirstConsent: ({ cookie }) => {
+          reconsentAnswered = true;
+          repromptLastTimestamp = null;
+          skipNextOnConsent = true;
+          const accepted = syncConsent('decision', cookie.categories);
+          rememberCategories();
+          emitDecision('first', cookie, accepted);
+        },
+        onConsent: ({ cookie }) => {
+          if (skipNextOnConsent) {
+            skipNextOnConsent = false;
+            return;
+          }
+          syncConsent('sync', cookie.categories);
+          rememberCategories();
+        },
+        onChange: ({ cookie }) => {
           // Any change is the visitor's answer, including one made during a re-prompt.
           reconsentAnswered = true;
-          handleConsent();
+          repromptLastTimestamp = null;
+          skipNextOnConsent = false;
+          const accepted = syncConsent('decision', cookie.categories);
+          rememberCategories();
+          emitDecision('change', cookie, accepted);
         },
         onModalHide: ({ modalName }) => {
           if (
@@ -294,21 +415,47 @@ if (config.enabled && typeof window !== 'undefined') {
             CookieConsent.validConsent() &&
             newCategories().length > 0
           ) {
-            reconsentAnswered = true;
-            // The consent modal hides before acceptCategory() runs: wait for it, then cover the case where
-            // the library persisted nothing (same choice as stored) and onChange did not fire.
+            const expectedTimestamp = repromptLastTimestamp;
+            // The consent modal hides before acceptCategory() runs. In 3.3.1, onChange fires
+            // asynchronously (~15 ms later), while the cookie already has the new lastConsentTimestamp
+            // in this microtask. Only treat it as reconfirm when lastConsentTimestamp is unchanged.
             Promise.resolve().then(() => {
-              if (newCategories().length > 0) {
-                handleConsent();
+              if (
+                newCategories().length > 0 &&
+                (CookieConsent.getCookie('lastConsentTimestamp') || null) === expectedTimestamp
+              ) {
+                reconsentAnswered = true;
+                repromptLastTimestamp = null;
+                const cookie = CookieConsent.getCookie();
+                const accepted = syncConsent('decision', cookie.categories);
+                rememberCategories();
+                emitDecision('reconfirm', cookie, accepted);
               }
             });
           }
         },
-      })
-    )
+      });
+    })
     .then(() => {
+      const stoppedByBot =
+        config.hideFromBots &&
+        !CookieConsent.validConsent() &&
+        !document.getElementById('cc-main');
+      if (stoppedByBot) {
+        return;
+      }
+
       isReady = true;
+      if (config.autoDetect === 'document') {
+        const latestLang = detectLanguage();
+        if (latestLang !== runLang) {
+          currentLang = latestLang;
+          updateBadgeLabel(currentLang);
+          CookieConsent.setLanguage(latestLang).catch(noop);
+        }
+      }
       if (newCategories().length > 0) {
+        repromptLastTimestamp = CookieConsent.getCookie('lastConsentTimestamp') || null;
         CookieConsent.show(true);
       }
     })
@@ -371,6 +518,17 @@ if (config.enabled && typeof window !== 'undefined') {
 
     capturedHtmlClasses = [];
     capturedCcMain = null;
+
+    if (config.autoDetect === 'document') {
+      const nextLang = detectLanguage();
+      if (nextLang !== currentLang) {
+        currentLang = nextLang;
+        updateBadgeLabel(currentLang);
+        if (isReady) {
+          CookieConsent.setLanguage(nextLang).catch(noop);
+        }
+      }
+    }
   });
 
   if (config.badge) {
@@ -381,8 +539,9 @@ if (config.enabled && typeof window !== 'undefined') {
     btn.type = 'button';
     btn.setAttribute('data-cc', 'show-preferencesModal');
     btn.innerHTML = badgeLabel;
-    if (!/[\p{L}\p{N}]/u.test(btn.textContent ?? '')) {
-      btn.setAttribute('aria-label', config.lang === 'pl' ? 'Ustawienia cookies' : 'Cookie settings');
+    badgeNeedsAriaLabel = !/[\p{L}\p{N}]/u.test(btn.textContent ?? '');
+    if (badgeNeedsAriaLabel) {
+      btn.setAttribute('aria-label', getBadgeAriaLabel(currentLang));
     }
 
     const baseStyle =
@@ -412,5 +571,22 @@ if (config.enabled && typeof window !== 'undefined') {
     badgeButton = btn;
     document.body.appendChild(btn);
   }
-}
 
+  if (config.dev && !config.badge) {
+    const scheduleDevWarning = (): void => {
+      setTimeout(() => {
+        if (!document.querySelector('[data-cc="show-preferencesModal"]')) {
+          console.warn(
+            '[@krysmalskipl/astro-consent-mode] No "[data-cc="show-preferencesModal"]" element found and "badge" is disabled. Visitors need a way to change or withdraw consent. Add a button or link, e.g. <button type="button" data-cc="show-preferencesModal">Cookie preferences</button>, or enable `badge: true`.'
+          );
+        }
+      }, DEV_WARNING_DELAY_MS);
+    };
+
+    if (document.readyState === 'complete') {
+      scheduleDevWarning();
+    } else {
+      window.addEventListener('load', scheduleDevWarning, { once: true });
+    }
+  }
+}

@@ -102,5 +102,114 @@
       "lang": "en",
       "badge": true
     }
+  },
+  "gtm-analytics-only": {
+    "srcDir": "src/default",
+    "consent": {
+      "mode": "basic",
+      "gtmId": "GTM-TEST123",
+      "categories": ["analytics"],
+      "lang": "en"
+    }
+  },
+  "gtm-both": {
+    "srcDir": "src/default",
+    "consent": {
+      "mode": "basic",
+      "gtmId": "GTM-TEST123",
+      "lang": "en"
+    }
+  },
+  "auto-detect-doc": {
+    "srcDir": "src/i18n-router",
+    "consent": {
+      "mode": "basic",
+      "ga4Id": "G-TEST12345",
+      "autoDetect": "document",
+      "badge": true,
+      "privacyUrl": {
+        "pl": "/polityka-pl/",
+        "en": "/en/privacy-en/"
+      }
+    }
+  },
+  "hide-from-bots": {
+    "srcDir": "src/default",
+    "consent": {
+      "mode": "basic",
+      "ga4Id": "G-TEST12345",
+      "lang": "en",
+      "hideFromBots": true,
+      "badge": true
+    }
+  },
+  "basic-meta-pl": {
+    "srcDir": "src/default",
+    "consent": {
+      "mode": "basic",
+      "metaPixelId": "1234567890",
+      "lang": "pl"
+    }
+  },
+  "basic-meta": {
+    "srcDir": "src/default",
+    "consent": {
+      "mode": "basic",
+      "metaPixelId": "1234567890",
+      "lang": "en"
+    }
+  },
+  "basic-meta-clarity": {
+    "srcDir": "src/default",
+    "consent": {
+      "mode": "basic",
+      "metaPixelId": "1234567890",
+      "clarityId": "testclarity1",
+      "lang": "en"
+    }
+  },
+  "basic-meta-clarity-pl": {
+    "srcDir": "src/default",
+    "consent": {
+      "mode": "basic",
+      "metaPixelId": "1234567890",
+      "clarityId": "testclarity1",
+      "lang": "pl"
+    }
+  },
+  "dev-no-badge": {
+    "srcDir": "src/dev-warning",
+    "consent": {
+      "mode": "basic",
+      "ga4Id": "G-TEST12345",
+      "lang": "en"
+    }
+  },
+  "dev-with-badge": {
+    "srcDir": "src/dev-warning",
+    "consent": {
+      "mode": "basic",
+      "ga4Id": "G-TEST12345",
+      "lang": "en",
+      "badge": true
+    }
+  },
+  "basic-ga4-both-cats": {
+    "srcDir": "src/default",
+    "consent": {
+      "mode": "basic",
+      "ga4Id": "G-TEST12345",
+      "categories": ["analytics", "marketing"],
+      "lang": "en"
+    }
+  },
+  "auto-detect-browser": {
+    "srcDir": "src/default",
+    "consent": {
+      "mode": "basic",
+      "ga4Id": "G-TEST12345",
+      "lang": "en",
+      "autoDetect": "browser"
+    }
   }
 }

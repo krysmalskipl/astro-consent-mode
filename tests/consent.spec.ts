@@ -70,6 +70,7 @@ test.describe('Consent mode core', () => {
         categories: ['necessary', 'analytics', 'marketing'],
         analytics: true,
         marketing: true,
+        source: 'decision',
       },
     ]);
   });
@@ -189,6 +190,7 @@ test.describe('Consent mode core', () => {
         categories: ['necessary', 'analytics', 'marketing'],
         analytics: true,
         marketing: true,
+        source: 'restore',
       },
       readyState: 'loading',
     });

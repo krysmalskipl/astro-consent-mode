@@ -17,6 +17,11 @@ export type DeepPartial<T> = {
 export type ConsentCategory = 'analytics' | 'marketing';
 
 /**
+ * Origin of a consent application (`window.__acm.apply` and `acm:consent`).
+ */
+export type ConsentSource = 'restore' | 'sync' | 'decision';
+
+/**
  * Payload dispatched with the `acm:consent` window CustomEvent.
  */
 export interface ConsentEventDetail {
@@ -26,6 +31,37 @@ export interface ConsentEventDetail {
   analytics: boolean;
   /** Whether the `marketing` category is currently granted */
   marketing: boolean;
+  /** Origin of this consent application */
+  source: ConsentSource;
+}
+
+/**
+ * Type of visitor consent decision dispatched with `acm:decision`.
+ */
+export type ConsentDecisionAction = 'first' | 'change' | 'reconfirm';
+
+/**
+ * Payload dispatched with the `acm:decision` window CustomEvent.
+ */
+export interface ConsentDecisionDetail {
+  /** Type of decision made by the visitor */
+  action: ConsentDecisionAction;
+  /** ISO timestamp of this decision */
+  timestamp: string;
+  /** Unique consent identifier from the consent cookie */
+  consentId: string;
+  /** ISO timestamp of the visitor's initial consent */
+  consentTimestamp: string;
+  /** Active consent configuration revision */
+  revision: number;
+  /** Language code shown to the visitor */
+  language: string;
+  /** Short stable hash of the resolved texts for the shown language */
+  textVersion: string;
+  /** Configured categories accepted by the visitor */
+  acceptedCategories: string[];
+  /** Configured categories rejected by the visitor */
+  rejectedCategories: string[];
 }
 
 /**
@@ -150,6 +186,12 @@ export interface ConsentOptions {
   clarityId?: string;
 
   /**
+   * Explicit list of toggleable consent categories to show and manage.
+   * Overrides the categories automatically derived from configured tracking IDs.
+   */
+  categories?: ConsentCategory[];
+
+  /**
    * Consent Mode loading strategy:
    * - 'basic': All tracking tags are blocked until the visitor grants consent.
    * - 'advanced': GTM/GA4 and Clarity load immediately with default 'denied' consent signals.
@@ -158,16 +200,25 @@ export interface ConsentOptions {
   mode?: 'basic' | 'advanced';
 
   /**
-   * Default language for cookie consent text ('pl' | 'en').
-   * Defaults to 'pl'.
+   * Default language code for cookie consent texts (e.g. 'pl', 'en', or a custom code defined in `texts`).
+   * When omitted, falls back to Astro `i18n.defaultLocale` (if configured), then 'en' (with `i18n`), or 'pl'.
    */
-  lang?: 'pl' | 'en';
+  lang?: 'pl' | 'en' | (string & {});
 
   /**
-   * URL to your privacy policy page.
-   * Defaults to '/polityka-prywatnosci/' for 'pl', or '/privacy-policy/' for 'en'.
+   * Automatic client-side language detection strategy:
+   * - 'document': reads `<html lang>` (and updates on Astro ClientRouter navigation)
+   * - 'browser': reads `navigator.language`
+   * Disabled by default; only the resolved language is shipped when off.
    */
-  privacyUrl?: string;
+  autoDetect?: 'document' | 'browser';
+
+  /**
+   * URL to your privacy policy page, either a single URL for all languages
+   * or a per-language map (e.g. `{ pl: '/polityka-prywatnosci/', en: '/privacy-policy/' }`).
+   * Missing keys fall back to '/polityka-prywatnosci/' for 'pl' and '/privacy-policy/' otherwise.
+   */
+  privacyUrl?: string | Record<string, string>;
 
   /**
    * Custom text overrides for translations.
@@ -244,6 +295,13 @@ export interface ConsentOptions {
   waitForUpdate?: number;
 
   /**
+   * Hide the consent banner from bots, crawlers, and automated browsers.
+   * Tracking tags still wait for consent.
+   * Defaults to false.
+   */
+  hideFromBots?: boolean;
+
+  /**
    * Explicitly enable or disable the integration.
    * Defaults to true when any tracking ID is present; false completely disables scripts.
    */
@@ -259,7 +317,8 @@ export interface ResolvedConsentOptions {
   metaPixelId?: string;
   clarityId?: string;
   mode: 'basic' | 'advanced';
-  lang: 'pl' | 'en';
+  lang: string;
+  autoDetect?: 'document' | 'browser';
   privacyUrl: string;
   texts?: DeepPartial<Record<string, Translation>> | DeepPartial<Translation>;
   gui: GuiOptions;
@@ -267,6 +326,7 @@ export interface ResolvedConsentOptions {
   urlPassthrough: boolean;
   adsDataRedaction: boolean;
   waitForUpdate: number;
+  hideFromBots: boolean;
   enabled: boolean;
   hasAnalytics: boolean;
   hasMarketing: boolean;
@@ -283,13 +343,17 @@ export interface ClientConfig {
   hasMarketing: boolean;
   analyticsServices: string[];
   marketingServices: string[];
-  lang: 'pl' | 'en';
+  lang: string;
+  autoDetect?: 'document' | 'browser';
   privacyUrl: string;
   translations: Record<string, Translation>;
+  textVersions: Record<string, string>;
   gui: GuiOptions;
   overlay: boolean;
   badge: boolean | string;
   badgePosition: 'bottom-left' | 'bottom-right' | 'top-left' | 'top-right';
   revision: number;
   mode: 'basic' | 'advanced';
+  hideFromBots: boolean;
+  dev: boolean;
 }

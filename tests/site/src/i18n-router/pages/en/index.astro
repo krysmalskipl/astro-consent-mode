@@ -1,0 +1,26 @@
+---
+import { ClientRouter } from 'astro:transitions';
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Page EN</title>
+    <ClientRouter />
+  </head>
+  <body>
+    <main>
+      <h1>Page EN</h1>
+      <nav>
+        <a href="/">Polski</a>
+      </nav>
+    </main>
+    <footer>
+      <button type="button" id="open-prefs" data-cc="show-preferencesModal">
+        Cookie preferences
+      </button>
+    </footer>
+  </body>
+</html>

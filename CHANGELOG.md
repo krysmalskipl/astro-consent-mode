@@ -2,6 +2,32 @@
 
 All notable changes to this project will be documented in this file.
 
+## 0.3.0 - 2026-12-24
+
+### Added
+
+- `categories` option (`('analytics' | 'marketing')[]`) to explicitly configure toggleable categories independently of tracking IDs.
+- `acm:decision` `CustomEvent` on `window` (with `ConsentDecisionDetail` and `ConsentDecisionAction` types and `WindowEventMap` typing) fired once per visitor decision (`'first'`, `'change'`, or `'reconfirm'`), including an 8-character SHA-256 `textVersion` hash of the shown banner texts.
+- `source` field (`'restore' | 'sync' | 'decision'`) in `acm:consent` event detail and `window.__acm.apply(categories, source?)`.
+- Language resolution from Astro `i18n.defaultLocale` (including object locales via their `codes`, falling back to `'en'` when `i18n` is configured, or `'pl'` without `i18n`), custom languages in `texts` completed from their built-in base language (`pl-*`/`en-*`) or English defaults, `autoDetect` (`'document' | 'browser'`) with `<ClientRouter />` support, and per-language `privacyUrl` map (`string | Record<string, string>`).
+- `hideFromBots` option (`boolean`, default `false`) forwarded to `vanilla-cookieconsent`.
+- `acm_consent_update` `dataLayer` event (`{ event: 'acm_consent_update', acm_analytics, acm_marketing }`) pushed after visitor decisions when `gtmId` is configured.
+- `astro dev` console warning when `badge` is disabled and no `[data-cc="show-preferencesModal"]` element is present on the page.
+- Google privacy link (`https://business.safety.google/privacy/`) in the preferences modal when `gtmId` or `ga4Id` is set.
+- Documentation for recording consent decisions (`acm:decision`), Google Tag Manager setup, and migrating from CookieYes or Cookiebot.
+
+### Changed
+
+- Updated default Polish and English banner and marketing preference texts to state ad personalization explicitly and use spelling-neutral English wording (consider incrementing `revision` by 1 after upgrading so returning visitors confirm the new wording).
+- Sites with a non-Polish Astro `i18n.defaultLocale` and no explicit `lang` option now show the banner in their configured locale (or `'en'` when no texts exist for that locale) instead of Polish.
+- Without `autoDetect`, only the resolved language is shipped in the client bundle (code that calls `vanilla-cookieconsent`'s `setLanguage()` needs `autoDetect`).
+- Returning visitors now trigger a single `gtag('consent', 'update', ...)` call per page load instead of two, plus one for each visitor decision.
+- Floating badge `aria-label` now uses `preferencesModal.title` from the active language's resolved translations.
+
+### Fixed
+
+- GA4 without GTM no longer loads in `basic` mode after marketing consent alone.
+
 ## 0.2.2 - 2026-12-24
 
 ### Fixed
