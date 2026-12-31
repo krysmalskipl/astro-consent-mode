@@ -1,6 +1,18 @@
 # @krysmalskipl/astro-consent-mode
 
+[![npm version](https://img.shields.io/npm/v/@krysmalskipl/astro-consent-mode)](https://www.npmjs.com/package/@krysmalskipl/astro-consent-mode)
+[![CI](https://github.com/krysmalskipl/astro-consent-mode/actions/workflows/ci.yml/badge.svg)](https://github.com/krysmalskipl/astro-consent-mode/actions/workflows/ci.yml)
+[![license](https://img.shields.io/npm/l/@krysmalskipl/astro-consent-mode)](https://github.com/krysmalskipl/astro-consent-mode/blob/main/LICENSE)
+
 Google Consent Mode v2 for Astro - cookie banner, GTM, GA4, Meta Pixel and Microsoft Clarity with zero config.
+
+```bash
+npx astro add @krysmalskipl/astro-consent-mode
+```
+
+[![Watch the 57-second video: cookie consent for Astro with Google Consent Mode v2](https://raw.githubusercontent.com/krysmalskipl/astro-consent-mode/main/docs/images/video.png)](https://youtu.be/vhMnpt4JMu8)
+
+**[Installation](#installation)** · **[Options](#options)** · **[Banner layouts](#banner-layouts)** · **[Consent API](#consent-api)** · **[Google Tag Manager](#google-tag-manager)** · **[Limitations](#limitations)**
 
 ## Features
 
@@ -420,31 +432,14 @@ Choose a ready-made layout using the `banner` option:
 | `'bar-top'` | Full-width bar anchored to the top edge |
 | `'modal'` | Centered modal window with a dimmed page backdrop (sets `overlay: true` automatically) |
 
-### Layout Previews
+### Layout previews
 
-#### 1. `banner: 'box-left'` *(Default)*
-![box-left](docs/images/box-left.png)
-
-#### 2. `banner: 'box-right'` *(shown with `overlay: true`)*
-![box-right](docs/images/box-right.png)
-
-#### 3. `banner: 'box-center'`
-![box-center](docs/images/box-center.png)
-
-#### 4. `banner: 'box-wide'` *(shown with `overlay: true`)*
-![box-wide](docs/images/box-wide.png)
-
-#### 5. `banner: 'cloud'`
-![cloud](docs/images/cloud.png)
-
-#### 6. `banner: 'bar-bottom'`
-![bar-bottom](docs/images/bar-bottom.png)
-
-#### 7. `banner: 'bar-top'` *(shown with `overlay: true`)*
-![bar-top](docs/images/bar-top.png)
-
-#### 8. `banner: 'modal'` *(Centered dialog, `overlay: true` by default)*
-![modal](docs/images/modal.png)
+| | |
+|---|---|
+| `box-left` (default)<br>![box-left](https://raw.githubusercontent.com/krysmalskipl/astro-consent-mode/main/docs/images/box-left.png) | `box-right` with `overlay: true`<br>![box-right](https://raw.githubusercontent.com/krysmalskipl/astro-consent-mode/main/docs/images/box-right.png) |
+| `box-center`<br>![box-center](https://raw.githubusercontent.com/krysmalskipl/astro-consent-mode/main/docs/images/box-center.png) | `box-wide` with `overlay: true`<br>![box-wide](https://raw.githubusercontent.com/krysmalskipl/astro-consent-mode/main/docs/images/box-wide.png) |
+| `cloud`<br>![cloud](https://raw.githubusercontent.com/krysmalskipl/astro-consent-mode/main/docs/images/cloud.png) | `bar-bottom`<br>![bar-bottom](https://raw.githubusercontent.com/krysmalskipl/astro-consent-mode/main/docs/images/bar-bottom.png) |
+| `bar-top` with `overlay: true`<br>![bar-top](https://raw.githubusercontent.com/krysmalskipl/astro-consent-mode/main/docs/images/bar-top.png) | `modal` dims the page by default<br>![modal](https://raw.githubusercontent.com/krysmalskipl/astro-consent-mode/main/docs/images/modal.png) |
 
 You can also dim the page background and prevent page interactions for any layout by setting `overlay: true`:
 
@@ -479,7 +474,7 @@ consent({
 ```
 
 #### Floating Badge Preview
-![badge](docs/images/badge.png)
+![badge](https://raw.githubusercontent.com/krysmalskipl/astro-consent-mode/main/docs/images/badge.png)
 
 ## Styling
 
